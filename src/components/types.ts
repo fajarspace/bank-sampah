@@ -37,11 +37,43 @@ export interface WithdrawalItem {
   user_id?: string;
   user_name?: string;
   user_email?: string;
-  ewallet_type: "DANA" | "GoPay" | "OVO" | "ShopeePay";
+  ewallet_type: EwalletType;
   ewallet_number: string;
   amount: number;
   status: "pending" | "completed" | "rejected";
   admin_note: string | null;
   created_at: string;
   processed_at: string | null;
+}
+
+/** Rekap setoran disetujui per bulan; `month` berformat "YYYY-MM" (WIB). */
+export interface MonthlyStat {
+  month: string;
+  liters: number;
+  amount: number;
+  count: number;
+}
+
+export interface AdminStats {
+  totalLiters: number;
+  /** Total saldo yang sudah dikreditkan ke warga dari setoran disetujui */
+  totalEarned: number;
+  approvedCount: number;
+  pendingPickups: number;
+  /** Total penarikan yang sudah ditransfer */
+  totalWithdrawn: number;
+  pendingWithdrawals: number;
+  wargaCount: number;
+  activeWarga: number;
+  monthly: MonthlyStat[];
+}
+
+export interface WargaStats {
+  totalEarned: number;
+  approvedCount: number;
+  pendingCount: number;
+  totalWithdrawn: number;
+  /** Nominal penarikan yang masih menunggu diproses petugas */
+  pendingWithdrawal: number;
+  monthly: MonthlyStat[];
 }

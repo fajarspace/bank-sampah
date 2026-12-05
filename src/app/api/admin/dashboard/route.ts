@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { getAdminStats } from "@/lib/stats";
 
 export async function GET() {
   try {
@@ -14,14 +15,9 @@ export async function GET() {
 
     const db = await ensureDb();
 
-    const [settingsRes, statsRes, pickupsRes, withdrawalsRes] = await Promise.all([
+    const [settingsRes, stats, pickupsRes, withdrawalsRes] = await Promise.all([
       db.execute(`SELECT price_per_liter, updated_at FROM settings WHERE id = 1`),
-      db.execute(
-        `SELECT COALESCE(SUM(actual_liters), 0) AS total_liters,
-                COUNT(*) AS approved_count
-         FROM pickups
-         WHERE status = 'approved'`
-      ),
+      getAdminStats(db),
       db.execute(
         `SELECT p.id, p.user_id, u.name AS user_name, u.email AS user_email,
                 p.photo_data, p.address_note, p.whatsapp, p.estimated_liters,
@@ -50,8 +46,8 @@ export async function GET() {
 
     return NextResponse.json({
       pricePerLiter,
-      communityTotalLiters: Number(statsRes.rows[0]?.total_liters ?? 0),
-      approvedPickupsCount: Number(statsRes.rows[0]?.approved_count ?? 0),
+      communityTotalLiters: stats.totalLiters,
+      stats,
       pickups: pickupsRes.rows.map((r) => ({
         id: String(r.id),
         user_id: String(r.user_id),

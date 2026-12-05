@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { getWargaStats } from "@/lib/stats";
 
 export async function GET() {
   try {
@@ -11,13 +12,14 @@ export async function GET() {
 
     const db = await ensureDb();
 
-    const [settingsRes, communityRes, pickupsRes, withdrawalsRes] = await Promise.all([
+    const [settingsRes, communityRes, stats, pickupsRes, withdrawalsRes] = await Promise.all([
       db.execute(`SELECT price_per_liter FROM settings WHERE id = 1`),
       db.execute(
         `SELECT COALESCE(SUM(actual_liters), 0) AS total_liters
          FROM pickups
          WHERE status = 'approved'`
       ),
+      getWargaStats(db, user.id),
       db.execute({
         sql: `SELECT id, photo_data, address_note, whatsapp, estimated_liters,
                      actual_liters, price_per_liter, total_amount, status,
@@ -49,6 +51,7 @@ export async function GET() {
       user,
       pricePerLiter,
       communityTotalLiters,
+      stats,
       pickups: pickupsRes.rows.map((r) => ({
         id: String(r.id),
         photo_data: String(r.photo_data),

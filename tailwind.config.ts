@@ -6,10 +6,15 @@ const config: Config = {
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
   ],
+  corePlugins: {
+    // Nonaktifkan Tailwind Preflight agar tidak merusak gaya tombol, input, dan ikon Ant Design
+    preflight: false,
+  },
   theme: {
     extend: {
       fontFamily: {
         sans: [
+          "var(--font-jakarta)",
           "Plus Jakarta Sans",
           "Inter",
           "ui-sans-serif",

@@ -1,18 +1,32 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import {
-  Mail,
-  MapPin,
-  Phone,
-  Save,
-  ShieldCheck,
-  User,
-  Wallet,
-  X,
-} from "lucide-react";
+  Alert,
+  App,
+  Button,
+  Col,
+  Form,
+  Input,
+  Modal,
+  Row,
+  Space,
+  Tag,
+  Typography,
+} from "antd";
+import {
+  MailOutlined,
+  PhoneOutlined,
+  SaveOutlined,
+  UserOutlined,
+  WalletOutlined,
+} from "@ant-design/icons";
+import { PHONE_PATTERN } from "@/lib/constants";
 import type { EwalletType, UserProfile } from "./types";
+import { EwalletPicker } from "./ui/EwalletPicker";
 import { UserAvatar } from "./UserAvatar";
+
+const { Text, Title } = Typography;
 
 interface ProfileModalProps {
   open: boolean;
@@ -22,7 +36,13 @@ interface ProfileModalProps {
   onClose?: () => void;
 }
 
-const EWALLET_OPTIONS: EwalletType[] = ["DANA", "GoPay", "OVO", "ShopeePay"];
+interface ProfileFormValues {
+  name: string;
+  phone: string;
+  address: string;
+  defaultEwalletType?: EwalletType;
+  defaultEwalletNumber?: string;
+}
 
 export function ProfileModal({
   open,
@@ -31,52 +51,43 @@ export function ProfileModal({
   onSaved,
   onClose,
 }: ProfileModalProps) {
-  const [name, setName] = useState(user.name);
-  const [phone, setPhone] = useState(user.phone ?? "");
-  const [address, setAddress] = useState(user.address ?? "");
-  const [ewalletType, setEwalletType] = useState<EwalletType | "">(
-    user.default_ewallet_type ?? ""
-  );
-  const [ewalletNumber, setEwalletNumber] = useState(
-    user.default_ewallet_number ?? ""
-  );
-
+  const [form] = Form.useForm<ProfileFormValues>();
+  const { message } = App.useApp();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setName(user.name);
-    setPhone(user.phone ?? "");
-    setAddress(user.address ?? "");
-    setEwalletType(user.default_ewallet_type ?? "");
-    setEwalletNumber(user.default_ewallet_number ?? "");
     setError(null);
-  }, [open, user]);
+    form.setFieldsValue({
+      name: user.name,
+      phone: user.phone ?? "",
+      address: user.address ?? "",
+      defaultEwalletType: user.default_ewallet_type ?? "DANA",
+      defaultEwalletNumber: user.default_ewallet_number ?? "",
+    });
+  }, [open, user, form]);
 
-  if (!open) return null;
-
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function handleFinish(values: ProfileFormValues) {
     setError(null);
     setSaving(true);
-
     try {
       const res = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name,
-          phone,
-          address,
-          defaultEwalletType: ewalletType || null,
-          defaultEwalletNumber: ewalletNumber || null,
+          name: values.name,
+          phone: values.phone,
+          address: values.address,
+          defaultEwalletType: values.defaultEwalletType || null,
+          defaultEwalletNumber: values.defaultEwalletNumber || null,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "Gagal menyimpan profil.");
       }
+      message.success("Profil berhasil disimpan.");
       onSaved(data.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menyimpan profil.");
@@ -86,213 +97,183 @@ export function ProfileModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
-      onClick={() => {
-        if (!isOnboarding && onClose) onClose();
+    <Modal
+      open={open}
+      onCancel={isOnboarding ? undefined : onClose}
+      closable={!isOnboarding}
+      mask={{ closable: !isOnboarding }}
+      keyboard={!isOnboarding}
+      footer={null}
+      width={600}
+      centered
+      destroyOnHidden
+      styles={{
+        container: { padding: 0, overflow: "hidden" },
+        body: { padding: 0 },
+        close: { color: "#ffffff" },
       }}
     >
-      <div
-        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header Modal Profil */}
-        <div className="flex items-center justify-between gap-4 bg-gradient-to-r from-emerald-900 to-teal-900 px-6 py-4 text-white">
-          <div className="flex items-center gap-3.5">
-            <UserAvatar name={user.name} avatarUrl={user.avatar_url} />
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-bold leading-tight">
-                  {isOnboarding ? "Lengkapi Profil Anda" : "Pengaturan Profil"}
-                </h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-100">
-                  {user.role === "admin" ? (
-                    <>
-                      <ShieldCheck className="h-3 w-3" />
-                      Admin
-                    </>
-                  ) : (
-                    <>
-                      <User className="h-3 w-3" />
-                      Warga
-                    </>
-                  )}
-                </span>
-              </div>
-              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-emerald-100/85">
-                <Mail className="h-3 w-3" />
-                {user.email}
-              </p>
+      {/* Header Profil */}
+      <div className="bg-brand-gradient px-5 py-5 text-white sm:px-6">
+        <div className="flex items-center gap-3.5 pr-6">
+          <UserAvatar name={user.name} avatarUrl={user.avatar_url} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Title level={5} style={{ margin: 0, color: "#ffffff" }}>
+                {isOnboarding ? "Lengkapi Profil Anda" : "Pengaturan Profil"}
+              </Title>
+              <Tag
+                color={user.role === "admin" ? "gold" : "green"}
+                style={{ margin: 0, borderRadius: 999 }}
+              >
+                {user.role === "admin" ? "Admin / Petugas" : "Warga"}
+              </Tag>
             </div>
-          </div>
-
-          {!isOnboarding && onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-emerald-100 transition hover:bg-white/15 hover:text-white"
-              aria-label="Tutup modal profil"
+            <Text
+              ellipsis
+              style={{ color: "rgba(255,255,255,0.85)", fontSize: 12, display: "block" }}
             >
-              <X className="h-5 w-5" />
-            </button>
-          )}
+              <MailOutlined className="mr-1.5" />
+              {user.email}
+            </Text>
+          </div>
         </div>
+      </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-6">
-          {isOnboarding && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
-              Isi <strong>Nomor HP / WhatsApp</strong> dan{" "}
-              <strong>Alamat Penjemputan</strong> Anda terlebih dahulu agar
-              otomatis terisi saat setor minyak jelantah atau tarik saldo.
-            </div>
-          )}
+      {/* Form Ant Design */}
+      <div className="p-5 sm:p-6">
+        {isOnboarding && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            title="Lengkapi data penjemputan terlebih dahulu"
+            description="Isi Nomor HP / WhatsApp dan Alamat Penjemputan agar otomatis terisi saat setor jelantah maupun penarikan e-wallet."
+          />
+        )}
 
-          {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-              {error}
-            </div>
-          )}
+        {error && (
+          <Alert
+            type="error"
+            showIcon
+            title={error}
+            style={{ marginBottom: 16 }}
+            closable
+            onClose={() => setError(null)}
+          />
+        )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="profileName"
-                className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-slate-700"
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={handleFinish}
+          requiredMark="optional"
+        >
+          <Row gutter={16}>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                label="Nama Lengkap"
+                name="name"
+                rules={[
+                  { required: true, message: "Nama lengkap wajib diisi" },
+                  { min: 2, message: "Minimal 2 karakter" },
+                ]}
               >
-                <User className="h-4 w-4 text-emerald-600" />
-                Nama Lengkap
-              </label>
-              <input
-                id="profileName"
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Nama lengkap Anda"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="profilePhone"
-                className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-slate-700"
+                <Input
+                  prefix={<UserOutlined className="text-emerald-700" />}
+                  placeholder="Nama lengkap Anda"
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                label="Nomor HP / WhatsApp"
+                name="phone"
+                rules={[
+                  { required: true, message: "Nomor HP / WhatsApp wajib diisi" },
+                  { pattern: PHONE_PATTERN, message: "Masukkan nomor HP yang valid" },
+                ]}
               >
-                <Phone className="h-4 w-4 text-emerald-600" />
-                Nomor HP / WhatsApp <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="profilePhone"
-                type="tel"
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="Contoh: 081234567890"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-              />
-            </div>
-          </div>
+                <Input
+                  prefix={<PhoneOutlined className="text-emerald-700" />}
+                  placeholder="081234567890"
+                  inputMode="tel"
+                />
+              </Form.Item>
+            </Col>
+          </Row>
 
-          <div>
-            <label
-              htmlFor="profileAddress"
-              className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-slate-700"
-            >
-              <MapPin className="h-4 w-4 text-emerald-600" />
-              Alamat Lengkap / Patokan Penjemputan{" "}
-              <span className="text-rose-500">*</span>
-            </label>
-            <textarea
-              id="profileAddress"
-              rows={2}
-              required
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
+          <Form.Item
+            label="Alamat Lengkap / Patokan Penjemputan"
+            name="address"
+            rules={[
+              { required: true, message: "Alamat penjemputan wajib diisi" },
+              { min: 5, message: "Minimal 5 karakter" },
+            ]}
+          >
+            <Input.TextArea
+              autoSize={{ minRows: 2, maxRows: 4 }}
               placeholder="Contoh: Jl. Melati No. 12 RT 03/05, pagar hijau depan pos ronda"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
             />
-          </div>
+          </Form.Item>
 
-          {/* E-Wallet Default */}
-          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-                <Wallet className="h-4 w-4 text-emerald-600" />
-                E-Wallet Utama (Opsional)
-              </div>
-              {phone.trim().length >= 8 && (
-                <button
-                  type="button"
-                  onClick={() => setEwalletNumber(phone)}
-                  className="text-xs font-semibold text-emerald-700 hover:underline"
-                >
-                  Samakan dengan No. HP
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {EWALLET_OPTIONS.map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() =>
-                    setEwalletType((prev) => (prev === opt ? "" : opt))
+          <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <Space size={6}>
+                <WalletOutlined className="text-emerald-700" />
+                <Text strong style={{ fontSize: 13 }}>
+                  E-Wallet Utama (Opsional)
+                </Text>
+              </Space>
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0, height: "auto" }}
+                onClick={() => {
+                  const currentPhone = form.getFieldValue("phone");
+                  if (currentPhone) {
+                    form.setFieldValue("defaultEwalletNumber", currentPhone);
                   }
-                  className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                    ewalletType === opt
-                      ? "border-emerald-600 bg-emerald-50 text-emerald-800 shadow-xs"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  {opt}
-                </button>
-              ))}
+                }}
+              >
+                Samakan dengan No. HP
+              </Button>
             </div>
 
-            <div>
-              <label
-                htmlFor="profileEwalletNumber"
-                className="mb-1 block text-xs font-semibold text-slate-600"
-              >
-                Nomor HP / Akun {ewalletType || "E-Wallet"}
-              </label>
-              <input
-                id="profileEwalletNumber"
-                type="tel"
-                value={ewalletNumber}
-                onChange={(e) => setEwalletNumber(e.target.value)}
+            <Form.Item name="defaultEwalletType" style={{ marginBottom: 12 }}>
+              <EwalletPicker />
+            </Form.Item>
+
+            <Form.Item
+              label="Nomor HP / Akun E-Wallet"
+              name="defaultEwalletNumber"
+              style={{ marginBottom: 0 }}
+            >
+              <Input
+                prefix={<WalletOutlined className="text-slate-400" />}
                 placeholder="081234567890"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                inputMode="tel"
               />
-            </div>
+            </Form.Item>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+          <div className="flex justify-end gap-2.5">
             {!isOnboarding && onClose && (
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Batal
-              </button>
+              <Button onClick={onClose}>Batal</Button>
             )}
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-50"
+            <Button
+              type="primary"
+              htmlType="submit"
+              loading={saving}
+              icon={<SaveOutlined />}
             >
-              <Save className="h-4 w-4" />
-              {saving
-                ? "Menyimpan..."
-                : isOnboarding
+              {isOnboarding
                 ? "Simpan Profil & Lanjutkan"
                 : "Simpan Perubahan"}
-            </button>
+            </Button>
           </div>
-        </form>
+        </Form>
       </div>
-    </div>
+    </Modal>
   );
 }

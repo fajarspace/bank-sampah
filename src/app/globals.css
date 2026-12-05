@@ -1,10 +1,68 @@
+/*
+ * `@tailwind base` WAJIB ada walaupun Preflight dimatikan (lihat tailwind.config.ts).
+ * Layer ini berisi default CSS variable (--tw-gradient-*, --tw-shadow, --tw-ring-*,
+ * --tw-translate-*, dst). Tanpa itu utilitas gradient/shadow/transform tidak valid
+ * dan background gradient menghilang.
+ */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-body {
-  background-color: #f6f8f5;
-  color: #142218;
+@layer base {
+  /* Reset minimal pengganti Preflight — aman untuk komponen Ant Design */
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    border-width: 0;
+    border-style: solid;
+    border-color: #e2e8f0;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #f6f8f5;
+    color: #142218;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  img,
+  svg,
+  video {
+    max-width: 100%;
+  }
+}
+
+@layer components {
+  /* Gradien hijau khas Bank Jelantah (kartu saldo, CTA, header profil) */
+  .bg-brand-gradient {
+    background-color: #064e3b;
+    background-image: linear-gradient(135deg, #064e3b 0%, #065f46 50%, #115e59 100%);
+  }
+}
+
+@layer utilities {
+  .animate-float-slow {
+    animation: floatSlow 5.5s ease-in-out infinite;
+  }
+
+  .animate-float-reverse {
+    animation: floatReverse 6.5s ease-in-out infinite;
+  }
+
+  .animate-fade-up {
+    animation: fadeInUp 0.65s ease-out both;
+  }
+
+  .animate-droplet {
+    animation: dropletFall 2.8s ease-in-out infinite;
+  }
 }
 
 @keyframes floatSlow {
@@ -52,18 +110,11 @@ body {
   }
 }
 
-.animate-float-slow {
-  animation: floatSlow 5.5s ease-in-out infinite;
-}
-
-.animate-float-reverse {
-  animation: floatReverse 6.5s ease-in-out infinite;
-}
-
-.animate-fade-up {
-  animation: fadeInUp 0.65s ease-out both;
-}
-
-.animate-droplet {
-  animation: dropletFall 2.8s ease-in-out infinite;
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-float-reverse,
+  .animate-fade-up,
+  .animate-droplet {
+    animation: none;
+  }
 }

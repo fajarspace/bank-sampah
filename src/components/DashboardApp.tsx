@@ -3,12 +3,27 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Droplets, LogOut, ShieldCheck, User } from "lucide-react";
+import { Badge, Button, Grid, Layout, Segmented, Spin, Typography } from "antd";
+import {
+  LogoutOutlined,
+  SafetyCertificateOutlined,
+  UserOutlined,
+} from "@ant-design/icons";
 import { AdminView } from "./AdminView";
 import { ProfileModal } from "./ProfileView";
+import { BrandLogo } from "./ui/BrandLogo";
 import { UserAvatar } from "./UserAvatar";
 import { WargaView } from "./WargaView";
-import type { PickupItem, UserProfile, WithdrawalItem } from "./types";
+import type {
+  AdminStats,
+  PickupItem,
+  UserProfile,
+  WargaStats,
+  WithdrawalItem,
+} from "./types";
+
+const { Header, Content } = Layout;
+const { Text } = Typography;
 
 interface AuthMeResponse {
   user: UserProfile | null;
@@ -16,12 +31,34 @@ interface AuthMeResponse {
   communityTotalLiters: number;
 }
 
+const EMPTY_WARGA_STATS: WargaStats = {
+  totalEarned: 0,
+  approvedCount: 0,
+  pendingCount: 0,
+  totalWithdrawn: 0,
+  pendingWithdrawal: 0,
+  monthly: [],
+};
+
+const EMPTY_ADMIN_STATS: AdminStats = {
+  totalLiters: 0,
+  totalEarned: 0,
+  approvedCount: 0,
+  pendingPickups: 0,
+  totalWithdrawn: 0,
+  pendingWithdrawals: 0,
+  wargaCount: 0,
+  activeWarga: 0,
+  monthly: [],
+};
+
 function isProfileComplete(user: UserProfile): boolean {
   return Boolean(user.phone?.trim() && user.address?.trim());
 }
 
 export function DashboardApp() {
   const router = useRouter();
+  const screens = Grid.useBreakpoint();
   const [booting, setBooting] = useState(true);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [mode, setMode] = useState<"warga" | "admin">("warga");
@@ -29,7 +66,8 @@ export function DashboardApp() {
 
   const [pricePerLiter, setPricePerLiter] = useState(6000);
   const [communityTotalLiters, setCommunityTotalLiters] = useState(0);
-  const [approvedPickupsCount, setApprovedPickupsCount] = useState(0);
+  const [wargaStats, setWargaStats] = useState<WargaStats>(EMPTY_WARGA_STATS);
+  const [adminStats, setAdminStats] = useState<AdminStats>(EMPTY_ADMIN_STATS);
 
   const [wargaPickups, setWargaPickups] = useState<PickupItem[]>([]);
   const [wargaWithdrawals, setWargaWithdrawals] = useState<WithdrawalItem[]>([]);
@@ -43,6 +81,7 @@ export function DashboardApp() {
     setUser(data.user);
     setPricePerLiter(data.pricePerLiter);
     setCommunityTotalLiters(data.communityTotalLiters);
+    setWargaStats(data.stats);
     setWargaPickups(data.pickups);
     setWargaWithdrawals(data.withdrawals);
   }, []);
@@ -53,7 +92,7 @@ export function DashboardApp() {
     const data = await res.json();
     setPricePerLiter(data.pricePerLiter);
     setCommunityTotalLiters(data.communityTotalLiters);
-    setApprovedPickupsCount(data.approvedPickupsCount);
+    setAdminStats(data.stats);
     setAdminPickups(data.pickups);
     setAdminWithdrawals(data.withdrawals);
   }, []);
@@ -116,123 +155,118 @@ export function DashboardApp() {
 
   if (booting || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f6f8f5]">
-        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 shadow-sm">
-          <Droplets className="h-5 w-5 animate-pulse text-emerald-600" />
-          Memuat Dashboard Bank Jelantah...
-        </div>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#f6f8f5]">
+        <Spin size="large" />
+        <Text type="secondary">Memuat Dashboard Bank Jelantah...</Text>
       </div>
     );
   }
 
-  const profileNeedsSetup = !isProfileComplete(user);
+  const isAdmin = user.role === "admin";
+  // Hanya warga yang wajib melengkapi profil (lihat onboarding di ProfileModal)
+  const profileNeedsSetup = !isAdmin && !isProfileComplete(user);
+
+  function handleModeChange(next: "warga" | "admin") {
+    setMode(next);
+    void (next === "admin" ? loadAdminDashboard() : loadWargaDashboard());
+  }
+
+  const renderModeSwitch = (block: boolean) => (
+    <Segmented<"warga" | "admin">
+      block={block}
+      value={mode}
+      onChange={handleModeChange}
+      options={[
+        { label: "Mode Warga", value: "warga", icon: <UserOutlined /> },
+        {
+          label: "Mode Admin",
+          value: "admin",
+          icon: <SafetyCertificateOutlined />,
+        },
+      ]}
+    />
+  );
 
   return (
-    <div className="min-h-screen bg-[#f6f8f5] pb-12">
-      {/* Header Dashboard */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+    <Layout style={{ minHeight: "100vh", background: "#f6f8f5" }}>
+      <Header
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 30,
+          height: "auto",
+          lineHeight: "normal",
+          padding: "10px 16px",
+          background: "rgba(255,255,255,0.92)",
+          backdropFilter: "blur(8px)",
+          borderBottom: "1px solid #e2e8f0",
+        }}
+      >
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <Link
             href="/"
-            className="flex items-center gap-2.5 transition hover:opacity-85"
+            className="min-w-0 transition-opacity hover:opacity-80"
             title="Kembali ke Halaman Utama"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-sm">
-              <Droplets className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-sm font-extrabold leading-tight text-slate-900">
-                Bank Jelantah
-              </p>
-              <p className="text-[11px] font-medium text-slate-500">
-                Sistem Teknik Lingkungan
-              </p>
-            </div>
+            <BrandLogo subtitle="Sistem Teknik Lingkungan" />
           </Link>
 
-          {user.role === "admin" && (
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("warga");
-                  void loadWargaDashboard();
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  mode === "warga"
-                    ? "bg-white text-emerald-800 shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <User className="h-3.5 w-3.5" />
-                Mode Warga
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("admin");
-                  void loadAdminDashboard();
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  mode === "admin"
-                    ? "bg-emerald-700 text-white shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Mode Admin
-              </button>
-            </div>
+          {isAdmin && (
+            <div className="hidden md:block">{renderModeSwitch(false)}</div>
           )}
 
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setProfileModalOpen(true)}
-              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-left transition hover:bg-slate-50"
-              title="Pengaturan Profil"
-            >
-              <UserAvatar
-                name={user.name}
-                avatarUrl={user.avatar_url}
-                className="h-7 w-7 rounded-full border border-emerald-200 object-cover"
-                fallbackClassName="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-extrabold text-emerald-800"
-              />
-              <div className="hidden sm:block">
-                <p className="text-xs font-bold leading-tight text-slate-900">
-                  {user.name}
-                </p>
-                <p className="text-[10px] leading-tight text-slate-500">
-                  {profileNeedsSetup ? "Lengkapi profil" : user.email}
-                </p>
-              </div>
-              <span className="text-xs font-semibold text-slate-700 sm:hidden">
-                Profil
-              </span>
-              {profileNeedsSetup && (
-                <span className="h-2 w-2 rounded-full bg-amber-500" />
-              )}
-            </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Badge dot={profileNeedsSetup} color="gold" offset={[-4, 4]}>
+              <Button
+                onClick={() => setProfileModalOpen(true)}
+                aria-label="Buka profil"
+                style={{
+                  paddingInline: 6,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <UserAvatar
+                  name={user.name}
+                  avatarUrl={user.avatar_url}
+                  className="h-7 w-7 rounded-full border border-emerald-200 object-cover"
+                  fallbackClassName="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-extrabold text-emerald-800"
+                />
+                <span className="hidden max-w-[180px] pr-1.5 text-left leading-tight sm:block">
+                  <span className="block truncate text-xs font-bold text-slate-900">
+                    {user.name}
+                  </span>
+                  <span className="block truncate text-[10px] font-medium text-slate-500">
+                    {profileNeedsSetup ? "Lengkapi profil" : user.email}
+                  </span>
+                </span>
+              </Button>
+            </Badge>
 
-            <button
-              type="button"
+            <Button
+              icon={<LogoutOutlined />}
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              aria-label="Keluar"
+              title="Keluar"
             >
-              <LogOut className="h-3.5 w-3.5" />
-              Keluar
-            </button>
+              {screens.sm ? "Keluar" : null}
+            </Button>
           </div>
         </div>
-      </header>
 
-      <main className="mx-auto max-w-5xl px-4 pt-6 sm:px-6">
-        {mode === "admin" && user.role === "admin" ? (
+        {isAdmin && (
+          <div className="mx-auto mt-2.5 max-w-5xl md:hidden">
+            {renderModeSwitch(true)}
+          </div>
+        )}
+      </Header>
+
+      <Content className="mx-auto w-full max-w-5xl px-4 pb-12 pt-5 sm:px-6 sm:pt-6">
+        {mode === "admin" && isAdmin ? (
           <AdminView
             pricePerLiter={pricePerLiter}
-            communityTotalLiters={communityTotalLiters}
-            approvedPickupsCount={approvedPickupsCount}
+            stats={adminStats}
             pickups={adminPickups}
             withdrawals={adminWithdrawals}
             onRefresh={refreshActiveData}
@@ -242,21 +276,22 @@ export function DashboardApp() {
             user={user}
             pricePerLiter={pricePerLiter}
             communityTotalLiters={communityTotalLiters}
+            stats={wargaStats}
             pickups={wargaPickups}
             withdrawals={wargaWithdrawals}
             onRefresh={refreshActiveData}
             onOpenProfile={() => setProfileModalOpen(true)}
           />
         )}
-      </main>
+      </Content>
 
       <ProfileModal
         open={profileModalOpen}
         user={user}
-        isOnboarding={profileNeedsSetup && user.role !== "admin"}
+        isOnboarding={profileNeedsSetup}
         onSaved={handleProfileSaved}
         onClose={() => setProfileModalOpen(false)}
       />
-    </div>
+    </Layout>
   );
 }
